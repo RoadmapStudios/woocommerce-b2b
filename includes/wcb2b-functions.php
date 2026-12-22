@@ -53,7 +53,11 @@ function wcb2b_get_customer_group( $uid = false, $original = false ) {
             }
             // Several groups: the highest priority wins
             if ( $additional = wcb2b_get_additional_groups( $user_id ) ) {
-                $group_id = wcb2b_resolve_group( array_merge( $primary_id ? array( (int) $primary_id ) : array(), $additional ), $user_id );
+                $candidates = array_merge( $primary_id ? array( (int) $primary_id ) : array(), $additional );
+                // The guest group means "no B2B group": it never outranks a real one
+                $real_groups = array_values( array_diff( $candidates, array( (int) get_option( 'wcb2b_guest_group' ) ) ) );
+                // Same type as a single group read from meta, callers compare strictly
+                $group_id = (string) wcb2b_resolve_group( $real_groups ? $real_groups : $candidates, $user_id );
             }
         }
     }

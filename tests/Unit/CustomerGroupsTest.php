@@ -38,21 +38,21 @@ class CustomerGroupsTest extends WCB2B_TestCase {
         $this->set_primary( 7, '10' );
         $this->set_additional_rows( 7, array( 40 ) );
 
-        $this->assertSame( 40, wcb2b_get_customer_group( 7 ) );
+        $this->assertSame( '40', wcb2b_get_customer_group( 7 ) );
     }
 
     public function test_tie_goes_to_lowest_id() {
         $this->set_primary( 7, '30' );
         $this->set_additional_rows( 7, array( 20 ) );
 
-        $this->assertSame( 20, wcb2b_get_customer_group( 7 ) );
+        $this->assertSame( '20', wcb2b_get_customer_group( 7 ) );
     }
 
     public function test_deleted_primary_falls_through_to_additional() {
         $this->set_primary( 7, '55' );
         $this->set_additional_rows( 7, array( 10 ) );
 
-        $this->assertSame( 10, wcb2b_get_customer_group( 7 ) );
+        $this->assertSame( '10', wcb2b_get_customer_group( 7 ) );
     }
 
     public function test_nonexistent_additional_group_is_ignored() {
@@ -68,7 +68,7 @@ class CustomerGroupsTest extends WCB2B_TestCase {
         $this->set_additional_rows( 7, array( 40 ) );
         Filters\expectApplied( 'wcb2b_get_customer_group' )->never();
 
-        $this->assertSame( 40, wcb2b_get_customer_group( 7, true ) );
+        $this->assertSame( '40', wcb2b_get_customer_group( 7, true ) );
     }
 
     public function test_resolve_filter_can_override() {
@@ -76,7 +76,15 @@ class CustomerGroupsTest extends WCB2B_TestCase {
         $this->set_additional_rows( 7, array( 40 ) );
         Filters\expectApplied( 'wcb2b_resolve_customer_group' )->once()->with( 40, array( 10, 40 ), 7 )->andReturn( 10 );
 
-        $this->assertSame( 10, wcb2b_get_customer_group( 7 ) );
+        $this->assertSame( '10', wcb2b_get_customer_group( 7 ) );
+    }
+
+    public function test_guest_primary_never_outranks_an_additional_group() {
+        // Guest group 99 and group 120 both have priority 0: the lower ID would win a tie
+        $this->set_primary( 7, '99' );
+        $this->set_additional_rows( 7, array( 120 ) );
+
+        $this->assertSame( '120', wcb2b_get_customer_group( 7 ) );
     }
 
     public function test_resolve_filter_skipped_for_single_candidate() {

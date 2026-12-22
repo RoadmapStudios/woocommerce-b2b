@@ -12,7 +12,7 @@ trait WCB2B_Customer_Groups_Fixture {
      *
      * @var array<int, int>
      */
-    protected $groups = array( 10 => 0, 20 => 5, 30 => 5, 40 => 1, 99 => 0 );
+    protected $groups = array( 10 => 0, 20 => 5, 30 => 5, 40 => 1, 99 => 0, 120 => 0 );
 
     /**
      * User ID => meta key => value. wcb2b_additional_groups holds a list of rows.

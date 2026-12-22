@@ -141,7 +141,10 @@ class WCB2B_Rest_Controller {
                 'description' => __( 'Primary group. Write a group ID, 0 to clear. Read as id, name and discount.', 'woocommerce-b2b' ),
                 'type'        => array( 'integer', 'object', 'array' ),
                 'context'     => array( 'view', 'edit' ),
-                'arg_options' => array( 'validate_callback' => array( $this, 'validate_customer_group' ) )
+                'arg_options' => array(
+                    'validate_callback' => array( $this, 'validate_customer_group' ),
+                    'sanitize_callback' => array( $this, 'sanitize_customer_group' )
+                )
             )
         ) );
         register_rest_field( 'customer', 'wcb2b_additional_groups', array(
@@ -151,7 +154,10 @@ class WCB2B_Rest_Controller {
                 'type'        => 'array',
                 'items'       => array( 'type' => 'integer' ),
                 'context'     => array( 'view', 'edit' ),
-                'arg_options' => array( 'validate_callback' => array( $this, 'validate_customer_additional_groups' ) )
+                'arg_options' => array(
+                    'validate_callback' => array( $this, 'validate_customer_additional_groups' ),
+                    'sanitize_callback' => array( $this, 'sanitize_customer_additional_groups' )
+                )
             )
         ) );
         register_rest_field( 'customer', 'wcb2b_active_group', array(
@@ -173,8 +179,10 @@ class WCB2B_Rest_Controller {
      * @return true|WP_Error
      */
     public function validate_customer_group( $value, $request, $param ) {
+        $value = $this->sanitize_customer_group( $value );
         if ( $this->is_non_customer_request( $request ) ) {
-            return $this->not_customer_error();
+            // A client writing back what it read changes nothing
+            return 0 === $value ? true : $this->not_customer_error();
         }
         if ( is_numeric( $value ) && ( 0 === (int) $value || wcb2b_is_group( $value ) ) ) {
             return true;
@@ -191,8 +199,10 @@ class WCB2B_Rest_Controller {
      * @return true|WP_Error
      */
     public function validate_customer_additional_groups( $value, $request, $param ) {
+        $value = $this->sanitize_customer_additional_groups( $value );
         if ( $this->is_non_customer_request( $request ) ) {
-            return $this->not_customer_error();
+            // A client writing back what it read changes nothing
+            return array() === $value ? true : $this->not_customer_error();
         }
         if ( ! is_array( $value ) ) {
             return $this->invalid_group_error( array( $value ) );
@@ -204,19 +214,92 @@ class WCB2B_Rest_Controller {
     }
 
     /**
+     * Accept a group as written (ID) or as read (id, name, discount), an empty read as 0
+     *
+     * @param mixed $value Requested value
+     * @return mixed Group ID, or the value unchanged when it has no recognizable shape
+     */
+    public function sanitize_customer_group( $value ) {
+        if ( is_object( $value ) ) {
+            $value = (array) $value;
+        }
+        if ( is_array( $value ) ) {
+            if ( isset( $value['id'] ) ) {
+                $value = $value['id'];
+            } elseif ( empty( $value ) ) {
+                return 0;
+            }
+        }
+        return is_numeric( $value ) ? (int) $value : $value;
+    }
+
+    /**
+     * Accept additional groups as written (IDs) or as read (id, name, discount, priority)
+     *
+     * @param mixed $value Requested value
+     * @return mixed Group IDs, or the value unchanged when it is not a list
+     */
+    public function sanitize_customer_additional_groups( $value ) {
+        if ( ! is_array( $value ) ) {
+            return $value;
+        }
+        return array_map( function( $group ) {
+            if ( is_object( $group ) ) {
+                $group = (array) $group;
+            }
+            if ( is_array( $group ) && isset( $group['id'] ) ) {
+                $group = $group['id'];
+            }
+            return is_numeric( $group ) ? (int) $group : $group;
+        }, array_values( $value ) );
+    }
+
+    /**
+     * Validate a group field and its sibling field of the same request
+     *
+     * Batch requests skip argument validation, so update callbacks check both fields before writing either
+     *
+     * @param string $field Field being written
+     * @param mixed $value Its value
+     * @param WP_REST_Request|array|null $request Current request
+     * @return true|WP_Error
+     */
+    private function validate_group_fields( $field, $value, $request ) {
+        $fields = array(
+            'wcb2b_group'             => 'validate_customer_group',
+            'wcb2b_additional_groups' => 'validate_customer_additional_groups'
+        );
+        foreach ( $fields as $name => $validator ) {
+            if ( $name !== $field && ! isset( $request[ $name ] ) ) {
+                continue;
+            }
+            $valid = $this->$validator( $name === $field ? $value : $request[ $name ], null, $name );
+            if ( true !== $valid ) {
+                return $valid;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Set the primary group of a customer
      *
      * @param mixed $value Group ID
      * @param WP_User $user Customer
+     * @param string $field_name Field name
+     * @param WP_REST_Request|array|null $request Current request
      * @return true|WP_Error
      */
-    public function update_customer_group( $value, $user ) {
-        // Batch requests skip argument validation: check again
-        $valid = wcb2b_has_role( $user->ID, 'customer' ) ? $this->validate_customer_group( $value, null, 'wcb2b_group' ) : $this->not_customer_error();
+    public function update_customer_group( $value, $user, $field_name = 'wcb2b_group', $request = null ) {
+        $value = $this->sanitize_customer_group( $value );
+        if ( ! wcb2b_has_role( $user->ID, 'customer' ) ) {
+            return 0 === $value ? true : $this->not_customer_error();
+        }
+        $valid = $this->validate_group_fields( 'wcb2b_group', $value, $request );
         if ( true !== $valid ) {
             return $valid;
         }
-        update_user_meta( $user->ID, 'wcb2b_group', (int) $value );
+        update_user_meta( $user->ID, 'wcb2b_group', $value );
         // The new primary group must not stay among the additional groups
         wcb2b_set_additional_groups( $user->ID, wcb2b_get_additional_groups( $user->ID ) );
         return true;
@@ -227,11 +310,16 @@ class WCB2B_Rest_Controller {
      *
      * @param mixed $value Group IDs
      * @param WP_User $user Customer
+     * @param string $field_name Field name
+     * @param WP_REST_Request|array|null $request Current request
      * @return true|WP_Error
      */
-    public function update_customer_additional_groups( $value, $user ) {
-        // Batch requests skip argument validation: check again
-        $valid = wcb2b_has_role( $user->ID, 'customer' ) ? $this->validate_customer_additional_groups( $value, null, 'wcb2b_additional_groups' ) : $this->not_customer_error();
+    public function update_customer_additional_groups( $value, $user, $field_name = 'wcb2b_additional_groups', $request = null ) {
+        $value = $this->sanitize_customer_additional_groups( $value );
+        if ( ! wcb2b_has_role( $user->ID, 'customer' ) ) {
+            return array() === $value ? true : $this->not_customer_error();
+        }
+        $valid = $this->validate_group_fields( 'wcb2b_additional_groups', $value, $request );
         if ( true !== $valid ) {
             return $valid;
         }

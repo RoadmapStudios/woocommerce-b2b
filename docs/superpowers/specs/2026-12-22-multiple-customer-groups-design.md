@@ -60,7 +60,8 @@ The existing body stays. One step is added after the primary group is found, bef
 2. Not a customer role → `false`, as today. Additional groups are never read.
 3. Candidates = the primary group (if set and it passes the existing exists check) + every additional group that passes the same check.
 4. No candidates → guest group, as today (a customer with no group).
-5. Otherwise the candidate with the highest `menu_order` wins, with the lowest ID winning ties.
+5. Otherwise the candidate with the highest `menu_order` wins, with the lowest ID winning ties. The guest group is left out of the ranking whenever another candidate exists: it means "no B2B group", and as the oldest group it would otherwise win every tie at the default priority. *(Added after the final review.)*
+   The result is returned as a string, the same type as a group read from meta, because several callers compare it strictly with the `wcb2b_guest_group` option.
 6. A new filter `wcb2b_resolve_customer_group( $group_id, $candidate_ids, $user_id )` can override the choice, as the snippet's `wcb2b_mg_resolved_group` did. It runs only when there was more than one candidate.
 7. `$original = true` returns the resolved group without running `wcb2b_get_customer_group`. The group simulator compares against this "real" group, which is now the resolved one.
 8. The existing `wcb2b_get_customer_group` filter runs last, unchanged, so the group simulator and third-party filters keep working.
@@ -99,7 +100,9 @@ Order meta `_wcb2b_group` and every other caller pick up the resolved group auto
 | `wcb2b_active_group` | **New:** same shape as `wcb2b_group`, for the resolved group (`[]` when none) | read-only |
 
 - An unknown or non-group ID in either writable field → `400` error `wcb2b_rest_invalid_group`, and nothing is written for that customer.
-- Writes to a user who is not a customer role are refused with `400` `wcb2b_rest_not_customer`.
+- Both fields also accept the shapes the API returns (`{ id, ... }` objects, `[]` for no group), so a client can write back what it read. *(Added after the final review.)*
+- Batch requests (`/customers/batch`) skip argument validation and ignore field errors. Each update callback therefore checks both group fields of the request before writing either, so invalid input writes nothing, but the batch item still reports success. *(Added after the final review.)*
+- Writes to a user who is not a customer role are refused with `400` `wcb2b_rest_not_customer`, except empty values (`0`, `[]`), which change nothing.
 - All three fields appear in the endpoint schema.
 
 **`/wc/v3/groups`**: responses get `priority` (int, the `menu_order`). Create and update accept `priority` (int). Existing fields are unchanged.

@@ -65,12 +65,12 @@ class RestCustomerGroupsTest extends WCB2B_TestCase {
     }
 
     public function test_update_callback_revalidates_and_writes_nothing() {
-        Functions\expect( 'add_user_meta' )->never();
-        Functions\expect( 'delete_user_meta' )->never();
+        $this->set_additional_rows( 7, array( 20 ) );
 
         $result = $this->controller->update_customer_additional_groups( array( 55 ), new WP_User( 7 ) );
 
         $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( array( 20 ), $this->additional_rows( 7 ) );
     }
 
     public function test_update_refuses_non_customer() {

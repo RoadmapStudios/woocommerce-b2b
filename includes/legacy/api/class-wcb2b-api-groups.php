@@ -136,7 +136,7 @@ class WCB2B_API_Groups extends WP_REST_Controller
         }
         // Get group
         $group = get_post( $request['id'] );
-        if ( null === $group ) {
+        if ( null === $group || ! wcb2b_is_group( $request['id'] ) ) {
             return new WP_Error( 'wcb2b_api_invalid_group', __( 'Invalid group', 'woocommerce-b2b' ), array( 'status' => 400 ) );
         }
         $data = $this->prepare_item_for_response( $group, $request );
@@ -173,7 +173,7 @@ class WCB2B_API_Groups extends WP_REST_Controller
             return new WP_Error( 'wcb2b_api_missing_group_id', sprintf( __( 'Missing parameter %s', 'woocommerce-b2b' ), 'id' ), array( 'status' => 400 ) );
         }
         // Check if group exists
-        if ( get_post_status( $request['id'] ) == false ) {
+        if ( get_post_status( $request['id'] ) == false || ! wcb2b_is_group( $request['id'] ) ) {
             return new WP_Error( 'wcb2b_api_invalid_group', __( 'Invalid group', 'woocommerce-b2b' ), array( 'status' => 400 ) );
         }
 
@@ -204,7 +204,7 @@ class WCB2B_API_Groups extends WP_REST_Controller
             return new WP_Error( 'wcb2b_api_missing_group_id', sprintf( __( 'Missing parameter %s', 'woocommerce-b2b' ), 'id' ), array( 'status' => 400 ) );
         }
         // Check if group exists
-        if ( get_post_status( $request['id'] ) == false ) {
+        if ( get_post_status( $request['id'] ) == false || ! wcb2b_is_group( $request['id'] ) ) {
             return new WP_Error( 'woocommerce_api_invalid_group', __( 'Invalid group', 'woocommerce-b2b' ), array( 'status' => 400 ) );
         }
         // Delete group

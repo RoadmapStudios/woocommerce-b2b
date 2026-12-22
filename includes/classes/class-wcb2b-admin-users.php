@@ -48,6 +48,9 @@ class WCB2B_Admin_Users {
      * @param WP_User $user The current WP_User object
      */
     public function user_profile( $user ) {
+        if ( ! $this->can_edit_b2b_fields( $user->ID ) ) {
+            return;
+        }
         include_once WCB2B_ABSPATH . 'includes/views/html-admin-user.php';
     }
 
@@ -57,7 +60,7 @@ class WCB2B_Admin_Users {
      * @param int $user_id The user ID
      */
     public function user_profile_update( $user_id ) {
-        if ( wcb2b_has_role( $user_id, 'customer' ) ) {
+        if ( $this->can_edit_b2b_fields( $user_id ) && wcb2b_has_role( $user_id, 'customer' ) ) {
             update_user_meta( $user_id, 'wcb2b_unpaid_limit', intval( $_POST['wcb2b_unpaid_limit'] ) );
             update_user_meta( $user_id, 'wcb2b_group', intval( $_POST['wcb2b_group'] ) );
             wcb2b_set_additional_groups( $user_id, isset( $_POST['wcb2b_additional_groups'] ) ? (array) wp_unslash( $_POST['wcb2b_additional_groups'] ) : array() );
@@ -85,6 +88,18 @@ class WCB2B_Admin_Users {
             // To fix price caches
             wc_delete_product_transients();
         }
+    }
+
+    /**
+     * Whether the current user may edit a user's B2B fields (group, status, limits)
+     *
+     * Customers must not change their own group or status from their profile
+     *
+     * @param int $user_id The edited user ID
+     * @return bool
+     */
+    private function can_edit_b2b_fields( $user_id ) {
+        return current_user_can( 'edit_users' ) && current_user_can( 'edit_user', $user_id );
     }
 
     /**

@@ -5,7 +5,7 @@
  *
  * Shared by the standalone plugin uninstall.php and by host plugins through WCB2B_Package::uninstall()
  *
- * @version 4.2.0
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -64,7 +64,7 @@ if ( ! function_exists( 'wcb2b_uninstall' ) ) {
         $wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ( '_wcb2b_coupon_total_spent', '_wcb2b_coupon_group' );" ); // Coupon
         $wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ( 'wcb2b_product_group_hide_prices', 'wcb2b_product_group_hide_stocks', 'wcb2b_product_group_prices', 'wcb2b_product_group_tier_prices', 'wcb2b_product_group_packages', 'wcb2b_product_group_min', 'wcb2b_product_group_max', 'wcb2b_barcode', 'wcb2b_product_group_visibility' );" ); // Products
         $wpdb->query( "DELETE FROM {$wpdb->termmeta} WHERE meta_key IN ( 'wcb2b_group_visibility', 'wcb2b_delivery_days_min', 'wcb2b_delivery_days_max' );" );
-        $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN ( 'wcb2b_group', 'wcb2b_status', 'wcb2b_unpaid_limit', 'billing_vat', 'wcb2b_vies_validated_user', 'wcb2b_vies_response' );" );
+        $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN ( 'wcb2b_group', 'wcb2b_status', 'wcb2b_unpaid_limit', 'billing_vat', 'wcb2b_vies_validated_user', 'wcb2b_vies_response', 'wcb2b_additional_groups' );" );
         $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE 'wcb2b_cart%';" );
 
         // Bonus: require WooCommerce B2B Warehouses

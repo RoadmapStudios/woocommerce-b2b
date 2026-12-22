@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Install Class
  *
- * @version 4.0.4
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -64,6 +64,9 @@ class WCB2B_Install {
         ),
         '4.0.4' => array(
             'wcb2b_add_wcb2bloginform_meta_404'
+        ),
+        '4.3.0' => array(
+            'wcb2b_migrate_additional_groups_430'
         ),
     );
 

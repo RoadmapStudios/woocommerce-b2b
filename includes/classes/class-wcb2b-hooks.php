@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Common hooks set-up
  *
- * @version 4.1.0
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -134,7 +134,8 @@ class WCB2B_Hooks {
             'wcb2b_group_shippings',
             'wcb2b_group_terms_conditions',
             'wcb2b_group_visibility',
-            'wcb2b_coupon'
+            'wcb2b_coupon',
+            'wcb2b_additional_groups'
 
         );
         if ( in_array( $meta_key, $meta ) ) {

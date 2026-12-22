@@ -33,6 +33,7 @@ class UninstallTest extends WCB2B_TestCase {
         $this->assertContains( 'wcb2b_debug_plugin', $this->deleted );
         $this->assertCount( 10, $this->wpdb->queries );
         $this->assertStringContainsString( "DELETE FROM wp_postmeta WHERE meta_key IN ( '_wcb2b_group'", $this->wpdb->queries[0] );
+        $this->assertStringContainsString( "'wcb2b_additional_groups'", $this->wpdb->queries[7] );
     }
 
     public function test_package_uninstall_keeps_data_while_another_copy_runs() {

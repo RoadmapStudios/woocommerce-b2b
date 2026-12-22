@@ -27,7 +27,7 @@ final class WooCommerceB2B {
      *
      * @var string
      */
-    public $version = '4.2.0';
+    public $version = '4.3.0';
 
     /**
      * Useful external links

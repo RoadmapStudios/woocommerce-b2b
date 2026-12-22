@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Update Functions
  *
- * @version 3.3.5
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -433,6 +433,38 @@ function wcb2b_add_wcb2bloginform_meta_404() {
                 }
             }
         }
+    }
+    return true;
+}
+
+/**
+ * Copy the multi-group snippet's data (_wcb2b_mg_groups, _wcb2b_mg_priority) to native storage
+ *
+ * The snippet's own meta and option are kept
+ *
+ * @return bool
+ */
+function wcb2b_migrate_additional_groups_430() {
+    // Snippet's extra groups become additional groups
+    $user_ids = get_users( array(
+        'meta_key' => '_wcb2b_mg_groups',
+        'fields'   => 'ID'
+    ) );
+    foreach ( $user_ids as $user_id ) {
+        wcb2b_set_additional_groups( $user_id, array_merge(
+            wcb2b_get_additional_groups( $user_id ),
+            (array) get_user_meta( $user_id, '_wcb2b_mg_groups', true )
+        ) );
+    }
+
+    // Snippet's priority list, highest first, becomes menu_order n..1: unlisted groups keep 0 and rank last
+    $priority = array_values( array_filter( array_map( 'intval', (array) get_option( '_wcb2b_mg_priority', array() ) ), 'wcb2b_is_group' ) );
+    $count = count( $priority );
+    foreach ( $priority as $index => $group_id ) {
+        wp_update_post( array(
+            'ID'         => $group_id,
+            'menu_order' => $count - $index
+        ) );
     }
     return true;
 }

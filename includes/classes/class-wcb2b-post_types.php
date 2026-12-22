@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Post types set-up Class
  *
- * @version 4.0.5
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -1137,6 +1137,17 @@ class WCB2B_Post_Types {
 
             include WCB2B_ABSPATH . 'includes/views/html-admin-group-metabox.php';
         }, 'wcb2b_group', 'normal', 'high' );
+
+        /********************
+         * Priority metabox *
+         ********************/
+        add_meta_box( 'wcb2b_group-priority-meta_box', __( 'Priority', 'woocommerce-b2b' ), function( $post ) {
+            // WordPress saves the menu_order field with the post
+            printf( '<input type="number" step="1" name="menu_order" id="wcb2b_group_priority" value="%d" class="small-text" /><p class="description">%s</p>',
+                (int) $post->menu_order,
+                esc_html__( 'Higher numbers win when a customer belongs to several groups.', 'woocommerce-b2b' )
+            );
+        }, null, 'side' );
     }
 
     /**
@@ -1467,6 +1478,7 @@ class WCB2B_Post_Types {
      */
     public function render_columns( $columns ) {
         return  array_slice( $columns, 0, -1, true ) + 
+                array( 'wcb2b_group_priority'                   => __( 'Priority', 'woocommerce-b2b' ) ) +
                 array( 'wcb2b_group_discount'                   => __( 'Discount (%)', 'woocommerce-b2b' ) ) +
                 array( 'wcb2b_group_packaging_fee'              => __( 'Packaging fee', 'woocommerce-b2b' ) ) +
                 array( 'wcb2b_group_catalog_mode'               => __( 'Catalog mode', 'woocommerce-b2b' ) ) +
@@ -1511,6 +1523,9 @@ class WCB2B_Post_Types {
      * @param int $post_id ID of the currently-listed group
      */
     public function render_columns_value( $column, $post_id ) {
+        if ( $column === 'wcb2b_group_priority' ) {
+            echo (int) wcb2b_get_group_priority( $post_id );
+        }
         if ( $column === 'wcb2b_group_price_rule' ) {
             $value = get_post_meta( $post_id, 'wcb2b_group_price_rule', true );
             switch ( $value ) {
@@ -1763,6 +1778,7 @@ class WCB2B_Post_Types {
      * @return array
      */
     public function make_columns_sortable( $columns ) {
+        $columns['wcb2b_group_priority']            = 'menu_order';
         $columns['wcb2b_group_discount']            = 'wcb2b_group_discount';
         $columns['wcb2b_group_min_purchase_amount'] = 'wcb2b_group_group_min_purchase_amount';
         $columns['wcb2b_group_packaging_fee']       = 'wcb2b_group_packaging_fee';
@@ -2573,6 +2589,9 @@ class WCB2B_Post_Types {
                 update_user_meta( $customer, 'wcb2b_group', $default_group ); 
             }
         }
+
+        // Remove group from customers' additional groups
+        wcb2b_remove_group_from_customers( $post_id );
 
         // To fix price caches
         wc_delete_product_transients();

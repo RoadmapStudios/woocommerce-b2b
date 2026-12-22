@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Pluggable functions
  *
- * @version 4.0.6
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -266,7 +266,7 @@ if ( ! function_exists( 'wcb2b_display_rrp' ) ) {
     function wcb2b_display_rrp( $price_html, $object ) {
         global $woocommerce_loop;
         if ( is_product() && is_user_logged_in() && empty( $woocommerce_loop['name'] ) ) {
-            $group_id = get_the_author_meta( 'wcb2b_group', get_current_user_id() );
+            $group_id = wcb2b_get_customer_group();
             if ( get_option( 'wcb2b_guest_group', 0 ) != $group_id ) {
                 if ( in_array( $object->get_type(), array( 'simple' ) ) ) {
                     $regular_price = get_post_meta( $object->get_id(), '_regular_price', true );
@@ -293,7 +293,7 @@ if ( ! function_exists( 'wcb2b_display_variation_rrp' ) ) {
     function wcb2b_display_variation_rrp( $args, $product, $variation ) {
         global $woocommerce_loop;
         if ( is_product() && is_user_logged_in() && empty( $woocommerce_loop['name'] ) ) {
-            $group_id = get_the_author_meta( 'wcb2b_group', get_current_user_id() );
+            $group_id = wcb2b_get_customer_group();
             if ( get_option( 'wcb2b_guest_group', 0 ) != $group_id ) {
                 if ( in_array( $product->get_type(), array( 'variable' ) ) ) {
                     $regular_price = get_post_meta( $variation->get_id(), '_regular_price', true );

@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Admin Users view
  *
- * @version 3.3.5
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -38,6 +38,31 @@ defined( 'ABSPATH' ) || exit;
                     <br />
                     <em class="wcb2b-help"><?php esc_html_e( 'Please select user group to apply discounts.', 'woocommerce-b2b' ); ?></em>
                 </td>
+            </tr>
+            <?php
+                $primary_group_id    = (int) get_the_author_meta( 'wcb2b_group', $user->ID );
+                $additional_group_ids = wcb2b_get_additional_groups( $user->ID );
+                $active_group_id     = wcb2b_get_customer_group( $user->ID, true );
+            ?>
+            <tr>
+                <th><label for="wcb2b_additional_groups"><?php esc_html_e( 'Additional groups', 'woocommerce-b2b' ); ?></label></th>
+                <td>
+                    <select name="wcb2b_additional_groups[]" id="wcb2b_additional_groups" multiple size="6" class="regular-text">
+                        <?php if ( $groups->have_posts() ) : ?>
+                            <?php while ( $groups->have_posts() ) : $groups->the_post(); ?>
+                            <?php if ( get_the_ID() !== $primary_group_id ) : ?>
+                            <option value="<?php the_ID(); ?>" <?php selected( in_array( get_the_ID(), $additional_group_ids, true ) ); ?> ><?php the_title(); ?></option>
+                            <?php endif; ?>
+                            <?php endwhile; ?>
+                        <?php endif; wp_reset_postdata(); ?>
+                    </select>
+                    <br />
+                    <em class="wcb2b-help"><?php esc_html_e( 'Hold Ctrl/Cmd to select several. When a customer belongs to several groups, the group with the highest priority applies.', 'woocommerce-b2b' ); ?></em>
+                </td>
+            </tr>
+            <tr>
+                <th><?php esc_html_e( 'Active group', 'woocommerce-b2b' ); ?></th>
+                <td><?php echo $active_group_id ? esc_html( get_the_title( $active_group_id ) ) : esc_html__( '-- None --', 'woocommerce-b2b' ); ?></td>
             </tr>
         </table>
             

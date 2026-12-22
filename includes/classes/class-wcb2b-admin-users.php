@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Admin Users set-up Class
  *
- * @version 4.0.5
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -60,6 +60,7 @@ class WCB2B_Admin_Users {
         if ( wcb2b_has_role( $user_id, 'customer' ) ) {
             update_user_meta( $user_id, 'wcb2b_unpaid_limit', intval( $_POST['wcb2b_unpaid_limit'] ) );
             update_user_meta( $user_id, 'wcb2b_group', intval( $_POST['wcb2b_group'] ) );
+            wcb2b_set_additional_groups( $user_id, isset( $_POST['wcb2b_additional_groups'] ) ? (array) wp_unslash( $_POST['wcb2b_additional_groups'] ) : array() );
             update_user_meta( $user_id, 'wcb2b_vies_validated_user', intval( ( $_POST['wcb2b_vies_validated_user'] ?? 0 ) ) );
 
             $current_status = (int)get_the_author_meta( 'wcb2b_status', $user_id );
@@ -116,10 +117,15 @@ class WCB2B_Admin_Users {
                     $group = get_post( $group_id );
                     if ( ! is_null( $group ) && false !== get_post_status( $group ) ) {
                         if ( $group->post_type == 'wcb2b_group' ) {
-                            return get_the_title( $group->ID );
+                            $value = get_the_title( $group->ID );
                         }
                     }
                 }
+                // Additional groups
+                if ( $additional = wcb2b_get_additional_groups( $user_id ) ) {
+                    $value .= '<br><small>+ ' . esc_html( implode( ', ', array_map( 'get_the_title', $additional ) ) ) . '</small>';
+                }
+                return $value;
             }
 
             if ( $column_name === 'wcb2b_status' ) {
@@ -236,10 +242,17 @@ class WCB2B_Admin_Users {
         if ( ( empty( $query->get( 'role' ) ) || in_array( $query->get( 'role' ), get_option( 'wcb2b_has_role_customer', array( 'customer' ) ) ) ) && 'users.php' == $pagenow ) {
             $meta_query = array();
             if ( isset( $_GET['wcb2b_group_search'] ) && $_GET['wcb2b_group_search'] !== '' ) {
-                $meta_query[] = array(
-                    'key'   => 'wcb2b_group',
-                    'value' => (int)$_GET['wcb2b_group_search']
-                );
+                // Primary or additional group
+                $meta_query[] = array( array(
+                    'relation' => 'OR',
+                    array(
+                        'key'   => 'wcb2b_group',
+                        'value' => (int)$_GET['wcb2b_group_search']
+                    ),
+                    array(
+                        'key'   => 'wcb2b_additional_groups',
+                        'value' => (int)$_GET['wcb2b_group_search']
+                    ) ) );
             }
 
             if ( isset( $_GET['wcb2b_status_search'] ) && $_GET['wcb2b_status_search'] !== '' ) {

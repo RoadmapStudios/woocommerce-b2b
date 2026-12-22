@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Shortcodes Class
  *
- * @version 4.0.0
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -43,7 +43,7 @@ class WCB2B_Shortcodes {
      */
     public function terms_conditions_shortcode() {
         if ( is_user_logged_in() ) {
-            $group_id = get_the_author_meta( 'wcb2b_group', get_current_user_id() );
+            $group_id = wcb2b_get_customer_group();
             return wpautop( get_post_meta( $group_id, 'wcb2b_group_terms_conditions', true ) );
         }
         return false;

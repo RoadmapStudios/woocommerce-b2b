@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B setup
  * 
- * @version 4.2.0
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -96,6 +96,7 @@ final class WooCommerceB2B {
     public function includes() {
         /* Functions */
         include_once WCB2B_ABSPATH . 'includes/wcb2b-functions.php';
+        include_once WCB2B_ABSPATH . 'includes/wcb2b-customer-groups.php';
         /* Debug */
         include_once WCB2B_ABSPATH . 'includes/classes/class-wcb2b-debug.php';
         /* Common */

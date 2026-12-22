@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B Functions
  *
- * @version 4.0.4
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -43,12 +43,17 @@ function wcb2b_get_customer_group( $uid = false, $original = false ) {
         if ( ! wcb2b_has_role( $user_id, 'customer' ) ) {
             $group_id = false; // Not appliable
         } else {
+            $primary_id = false;
             // Get user group if any
             if ( $user_group_id = get_the_author_meta( 'wcb2b_group', $user_id ) ) {
                 // Check if group exists or is deleted precedently
                 if ( false !== get_post_status( $user_group_id ) ) {
-                    $group_id = $user_group_id;
+                    $group_id = $primary_id = $user_group_id;
                 }
+            }
+            // Several groups: the highest priority wins
+            if ( $additional = wcb2b_get_additional_groups( $user_id ) ) {
+                $group_id = wcb2b_resolve_group( array_merge( $primary_id ? array( (int) $primary_id ) : array(), $additional ), $user_id );
             }
         }
     }

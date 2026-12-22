@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B REST API support
  *
- * @version 4.0.8
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -25,6 +25,8 @@ class WCB2B_Rest_Controller {
      */
     public function init_hooks() {
         add_action( 'rest_api_init', array( $this, 'add_group_controller' ), 10 );
+        // Before WooCommerce registers its routes, so the fields' validation lands in the route args
+        add_action( 'rest_api_init', array( $this, 'register_customer_group_fields' ), 5 );
         add_action( 'rest_api_init', array( $this, 'add_product_taxonomy_meta' ) );
         add_filter( 'woocommerce_rest_prepare_customer', array( $this, 'add_customer_meta' ), 90, 2 );
         add_filter( 'woocommerce_rest_prepare_shop_order_object', array( $this, 'add_order_meta' ), 90, 2 );
@@ -106,14 +108,185 @@ class WCB2B_Rest_Controller {
         // Upnaid orders limit
         $response->data['wcb2b_unpaid_limit'] = (int)get_user_meta( $customer->ID, 'wcb2b_unpaid_limit', true );
 
-        // Group
-        $response->data['wcb2b_group'] = array();
-        if ( $group = get_post( get_user_meta( $customer->ID, 'wcb2b_group', true ) ) ) {
-            $response->data['wcb2b_group']['id'] = $group->ID;
-            $response->data['wcb2b_group']['name'] = $group->post_title;
-            $response->data['wcb2b_group']['discount'] = get_post_meta( $group->ID, 'wcb2b_group_discount', true );
+        // Primary group
+        $response->data['wcb2b_group'] = $this->group_summary( get_user_meta( $customer->ID, 'wcb2b_group', true ) );
+
+        // Additional groups, highest priority first
+        $additional = array();
+        foreach ( wcb2b_get_additional_groups( $customer->ID ) as $group_id ) {
+            if ( $summary = $this->group_summary( $group_id ) ) {
+                $summary['priority'] = wcb2b_get_group_priority( $group_id );
+                $additional[] = $summary;
+            }
         }
+        usort( $additional, function( $a, $b ) {
+            return 0 !== $b['priority'] - $a['priority'] ? $b['priority'] - $a['priority'] : $a['id'] - $b['id'];
+        } );
+        $response->data['wcb2b_additional_groups'] = $additional;
+
+        // Group that applies
+        $active_group_id = wcb2b_get_customer_group( $customer->ID );
+        $response->data['wcb2b_active_group'] = $active_group_id ? $this->group_summary( $active_group_id ) : array();
+
         return $response;
+    }
+
+    /**
+     * Register writable customer group fields and their schema
+     */
+    public function register_customer_group_fields() {
+        register_rest_field( 'customer', 'wcb2b_group', array(
+            'update_callback' => array( $this, 'update_customer_group' ),
+            'schema'          => array(
+                'description' => __( 'Primary group. Write a group ID, 0 to clear. Read as id, name and discount.', 'woocommerce-b2b' ),
+                'type'        => array( 'integer', 'object', 'array' ),
+                'context'     => array( 'view', 'edit' ),
+                'arg_options' => array( 'validate_callback' => array( $this, 'validate_customer_group' ) )
+            )
+        ) );
+        register_rest_field( 'customer', 'wcb2b_additional_groups', array(
+            'update_callback' => array( $this, 'update_customer_additional_groups' ),
+            'schema'          => array(
+                'description' => __( 'Additional groups. Write a list of group IDs, which replaces the current list. Read as id, name, discount and priority.', 'woocommerce-b2b' ),
+                'type'        => 'array',
+                'items'       => array( 'type' => 'integer' ),
+                'context'     => array( 'view', 'edit' ),
+                'arg_options' => array( 'validate_callback' => array( $this, 'validate_customer_additional_groups' ) )
+            )
+        ) );
+        register_rest_field( 'customer', 'wcb2b_active_group', array(
+            'schema' => array(
+                'description' => __( 'Group that applies to the customer: the one with the highest priority.', 'woocommerce-b2b' ),
+                'type'        => array( 'object', 'array' ),
+                'context'     => array( 'view', 'edit' ),
+                'readonly'    => true
+            )
+        ) );
+    }
+
+    /**
+     * Validate a primary group ID
+     *
+     * @param mixed $value Requested value
+     * @param WP_REST_Request|null $request Current request
+     * @param string $param Parameter name
+     * @return true|WP_Error
+     */
+    public function validate_customer_group( $value, $request, $param ) {
+        if ( $this->is_non_customer_request( $request ) ) {
+            return $this->not_customer_error();
+        }
+        if ( is_numeric( $value ) && ( 0 === (int) $value || wcb2b_is_group( $value ) ) ) {
+            return true;
+        }
+        return $this->invalid_group_error( array( $value ) );
+    }
+
+    /**
+     * Validate a list of additional group IDs
+     *
+     * @param mixed $value Requested value
+     * @param WP_REST_Request|null $request Current request
+     * @param string $param Parameter name
+     * @return true|WP_Error
+     */
+    public function validate_customer_additional_groups( $value, $request, $param ) {
+        if ( $this->is_non_customer_request( $request ) ) {
+            return $this->not_customer_error();
+        }
+        if ( ! is_array( $value ) ) {
+            return $this->invalid_group_error( array( $value ) );
+        }
+        $invalid = array_filter( $value, function( $group_id ) {
+            return ! is_numeric( $group_id ) || ! wcb2b_is_group( $group_id );
+        } );
+        return empty( $invalid ) ? true : $this->invalid_group_error( $invalid );
+    }
+
+    /**
+     * Set the primary group of a customer
+     *
+     * @param mixed $value Group ID
+     * @param WP_User $user Customer
+     * @return true|WP_Error
+     */
+    public function update_customer_group( $value, $user ) {
+        // Batch requests skip argument validation: check again
+        $valid = wcb2b_has_role( $user->ID, 'customer' ) ? $this->validate_customer_group( $value, null, 'wcb2b_group' ) : $this->not_customer_error();
+        if ( true !== $valid ) {
+            return $valid;
+        }
+        update_user_meta( $user->ID, 'wcb2b_group', (int) $value );
+        // The new primary group must not stay among the additional groups
+        wcb2b_set_additional_groups( $user->ID, wcb2b_get_additional_groups( $user->ID ) );
+        return true;
+    }
+
+    /**
+     * Replace the additional groups of a customer
+     *
+     * @param mixed $value Group IDs
+     * @param WP_User $user Customer
+     * @return true|WP_Error
+     */
+    public function update_customer_additional_groups( $value, $user ) {
+        // Batch requests skip argument validation: check again
+        $valid = wcb2b_has_role( $user->ID, 'customer' ) ? $this->validate_customer_additional_groups( $value, null, 'wcb2b_additional_groups' ) : $this->not_customer_error();
+        if ( true !== $valid ) {
+            return $valid;
+        }
+        wcb2b_set_additional_groups( $user->ID, $value );
+        return true;
+    }
+
+    /**
+     * Group id, name and discount, or an empty array
+     *
+     * @param mixed $group_id Group ID
+     * @return array
+     */
+    private function group_summary( $group_id ) {
+        if ( ! $group_id || ! $group = get_post( $group_id ) ) {
+            return array();
+        }
+        return array(
+            'id'       => $group->ID,
+            'name'     => $group->post_title,
+            'discount' => get_post_meta( $group->ID, 'wcb2b_group_discount', true )
+        );
+    }
+
+    /**
+     * Whether a request updates an existing user who is not a customer
+     *
+     * WooCommerce ignores errors returned by field update callbacks, so this is checked while validating
+     *
+     * @param WP_REST_Request|array|null $request Current request
+     * @return bool
+     */
+    private function is_non_customer_request( $request ) {
+        return ! empty( $request['id'] ) && ! wcb2b_has_role( (int) $request['id'], 'customer' );
+    }
+
+    /**
+     * Error for unknown group IDs
+     *
+     * @param array $group_ids Invalid values
+     * @return WP_Error
+     */
+    private function invalid_group_error( array $group_ids ) {
+        return new WP_Error( 'wcb2b_rest_invalid_group', sprintf( __( 'Invalid group ID: %s', 'woocommerce-b2b' ), implode( ', ', array_map( function( $value ) {
+            return is_scalar( $value ) ? (string) $value : gettype( $value );
+        }, $group_ids ) ) ), array( 'status' => 400 ) );
+    }
+
+    /**
+     * Error for users without the customer role
+     *
+     * @return WP_Error
+     */
+    private function not_customer_error() {
+        return new WP_Error( 'wcb2b_rest_not_customer', __( 'Groups can only be set on customers', 'woocommerce-b2b' ), array( 'status' => 400 ) );
     }
 
     /**

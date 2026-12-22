@@ -3,7 +3,7 @@
 /**
  * WooCommerce B2B REST API group controller
  * 
- * @version 4.0.6
+ * @version 4.3.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -179,11 +179,15 @@ class WCB2B_API_Groups extends WP_REST_Controller
 
         $group = $this->prepare_item_for_database( $request );
         // Update group and meta
+        $post = array( 'ID' => (int) $request['id'] );
         if ( isset( $request['name'] ) ) {
-            $group_id = wp_update_post( array(
-                'ID' => $request['id'],
-                'post_title' => $request['name']
-            ) );
+            $post['post_title'] = $request['name'];
+        }
+        if ( isset( $request['priority'] ) ) {
+            $post['menu_order'] = (int) $request['priority'];
+        }
+        if ( count( $post ) > 1 ) {
+            wp_update_post( $post );
         }
         foreach ( $group['meta_input'] as $meta_key => $meta_value ) {
             update_post_meta( $request['id'], $meta_key, $meta_value );
@@ -217,6 +221,7 @@ class WCB2B_API_Groups extends WP_REST_Controller
      * Prepare data for respose
      */
     public function prepare_item_for_response( $group, $request ) {
+        $group->priority                               = (int) $group->menu_order;
         $group->wcb2b_group_hide_prices                = get_post_meta( $group->ID, 'wcb2b_group_hide_prices', true );
         $group->wcb2b_group_price_rule                 = get_post_meta( $group->ID, 'wcb2b_group_price_rule', true );
         $group->wcb2b_group_discount                   = get_post_meta( $group->ID, 'wcb2b_group_discount', true );
@@ -373,12 +378,16 @@ class WCB2B_API_Groups extends WP_REST_Controller
         if ( isset( $request['wcb2b_group_vies_validation'] ) ) {
             $meta_input['wcb2b_group_vies_validation'] = $request['wcb2b_group_vies_validation'];
         }
-        return array(
-            'post_title' => $request['name'], 
+        $group = array(
+            'post_title' => isset( $request['name'] ) ? $request['name'] : '',
             'post_type' => 'wcb2b_group',
             'post_status' => 'publish',
             'meta_input' => $meta_input
         );
+        if ( isset( $request['priority'] ) ) {
+            $group['menu_order'] = (int) $request['priority'];
+        }
+        return $group;
     }
 
     /**
